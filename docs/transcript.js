@@ -1,0 +1,2 @@
+// Generated from the recorded run (make transcript-js). Do not edit by hand.
+export const TRANSCRIPT = "INFO pid 1\nINFO hostname pw-test-host\nCHECK pid-one PASS container init must be pid 1\nCHECK hostname PASS pw-test-host\nCHECK no-capabilities PASS CapEff=0x0\nCHECK no-network PASS up non-loopback links=0\nCHECK small-rootfs PASS root entries=6\nCHECK mount-blocked PASS errno=1\nCHECK ptrace-blocked PASS errno=1\nCHECK reboot-blocked PASS errno=1\nrc=0\nrc=42\n";

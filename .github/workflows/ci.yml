@@ -1,0 +1,59 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        # ubuntu-24.04 restricts unprivileged user namespaces via AppArmor:
+        # an unprofiled binary gets a userns with no capabilities, so mount
+        # and sethostname fail EPERM. Lift the mediation for the test run.
+      - name: Allow unprivileged user namespaces (Ubuntu AppArmor policy)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Unit tests
+        run: make test
+      - name: Rootless isolation tests
+        run: make test-isolation
+      - name: Root cgroup scenarios
+        run: timeout -s KILL 420 sudo make test-isolation-sudo
+      - name: Generated docs files are current
+        run: |
+          make spec-js transcript-js
+          git diff --exit-code docs/
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: |
+          make build/podwell
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npm test
+          npm run test:browser
+  supply-chain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Gitleaks full history, verified binary
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          echo '9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  /tmp/gitleaks.tar.gz' | sha256sum -c -
+          tar xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --exit-code 2 --log-level warn --config .gitleaks.toml .
+      - name: Semgrep rules
+        run: |
+          pipx run --spec semgrep==1.183.0 semgrep --config .github/semgrep-rules.yml --error docs/ tests/
+          pipx run --spec semgrep==1.183.0 semgrep --config .github/no-network.yml --error docs/
+          pipx run --spec semgrep==1.183.0 semgrep --config .github/native-rules.yml --error src/

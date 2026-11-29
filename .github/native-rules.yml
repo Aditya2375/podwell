@@ -1,0 +1,19 @@
+rules:
+  - id: no-shell-outs
+    patterns:
+      - pattern-either:
+          - pattern: system(...)
+          - pattern: popen(...)
+    languages: [c]
+    message: The runtime must never shell out.
+    severity: ERROR
+  - id: no-network-syscalls
+    patterns:
+      - pattern-either:
+          - pattern: socket(...)
+          - pattern: connect(...)
+          - pattern: bind(...)
+          - pattern: listen(...)
+    languages: [c]
+    message: The runtime itself opens no sockets.
+    severity: ERROR

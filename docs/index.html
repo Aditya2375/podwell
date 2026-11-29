@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'"
+    />
+    <meta
+      name="description"
+      content="An original Linux container runtime in C: namespaces, pivot_root, dropped capabilities, a seccomp-bpf filter and cgroup v2 limits, with an interactive isolation lab."
+    />
+    <title>Podwell - a container, built by hand</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#lab">Skip to the lab</a>
+    <header>
+      <a class="brand" href="#"
+        ><span class="mark" aria-hidden="true">▣</span> podwell</a
+      >
+      <nav aria-label="Main">
+        <a href="#how">How it works</a><a href="#limits">Boundaries</a
+        ><a href="https://github.com/Aditya2375/podwell">Source ↗</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">ISOLATION, BY HAND / 026</p>
+          <h1>A container,<br />built <i>by hand.</i></h1>
+          <p class="intro">
+            Seven namespaces. One pivot of the filesystem. Every capability
+            dropped, every dangerous syscall answered with a plain no. A small
+            Linux container runtime in C that you can read in an afternoon.
+          </p>
+          <a class="link" href="#lab">Enter the lab <span>↓</span></a>
+        </div>
+        <dl class="stats" id="stats" aria-label="Profile summary">
+          <div><dt id="stat-ns">7</dt><dd>namespaces, one clone call</dd></div>
+          <div><dt id="stat-rules">30</dt><dd>syscalls answered EPERM</dd></div>
+          <div><dt id="stat-caps">0</dt><dd>capabilities kept, even as root</dd></div>
+          <div><dt id="stat-limits">2</dt><dd>cgroup v2 limits enforced</dd></div>
+        </dl>
+      </section>
+
+      <section id="how" class="panel">
+        <h2>One command, six careful steps</h2>
+        <ol class="steps">
+          <li><strong>Clone.</strong> The child is born inside fresh mount, pid,
+            UTS, IPC and cgroup namespaces, plus a network namespace with
+            <code>--no-net</code> and a user namespace whenever the caller is
+            not root.</li>
+          <li><strong>Map.</strong> Root inside maps to the ordinary caller
+            outside, so a rootless container still gets a working filesystem.</li>
+          <li><strong>Pivot.</strong> The given directory becomes
+            <code>/</code>. The old root is detached and forgotten.</li>
+          <li><strong>Drop.</strong> The capability bounding set is emptied,
+            the live sets zeroed, and <code>no_new_privs</code> makes the
+            change stick across <code>exec</code>.</li>
+          <li><strong>Filter.</strong> A seccomp-bpf program answers the
+            dangerous syscalls with EPERM. Anything not x86-64 is stopped at
+            the gate.</li>
+          <li><strong>Account.</strong> Optional cgroup v2 limits cap memory
+            and process count, then vanish when the container exits.</li>
+        </ol>
+      </section>
+
+      <section id="lab" class="panel">
+        <h2>The isolation lab</h2>
+
+        <h3>Flip a namespace</h3>
+        <p class="hint">Each switch is one flag to <code>clone(2)</code>. See
+          what it changes for the process.</p>
+        <div class="ns-grid" id="ns-grid"></div>
+        <div class="ns-view" id="ns-view" aria-live="polite">
+          <p>Pick a namespace above.</p>
+        </div>
+
+        <h3>Ask the filter</h3>
+        <p class="hint">The same verdicts the compiled BPF program returns,
+          worked out step by step.</p>
+        <div class="filter-row">
+          <label for="syscall">Syscall</label>
+          <select id="syscall"></select>
+        </div>
+        <ol class="verdict-path" id="verdict-path"></ol>
+        <p class="verdict" id="verdict"></p>
+
+        <h3>The rule book</h3>
+        <p class="hint">Every syscall the default profile turns into EPERM,
+          and why.</p>
+        <ul class="rules" id="rules"></ul>
+
+        <h3>A real run, on record</h3>
+        <p class="hint">Output of the actual runtime against a static test
+          binary, captured in the build sandbox. Nothing retyped.</p>
+        <pre class="transcript" id="transcript" tabindex="0"></pre>
+      </section>
+
+      <section id="limits" class="panel">
+        <h2>Boundaries, stated plainly</h2>
+        <ul class="plain">
+          <li>Not an OCI runtime. No image registry, no layers, no
+            <code>docker pull</code>. You bring a directory; it becomes the
+            root.</li>
+          <li>The seccomp profile is a denylist, not a proof. It is one layer,
+            next to namespaces and dropped capabilities, not instead of them.</li>
+          <li>cgroup limits need root. Without it, the runtime refuses the run
+            and says why.</li>
+          <li>x86-64 Linux only. The filter refuses other architectures
+            rather than guessing their syscall numbers.</li>
+          <li>A container escape bug in the kernel is out of scope for any
+            userspace runtime, this one included.</li>
+        </ul>
+      </section>
+    </main>
+    <footer>
+      <p>podwell · an original build ·
+        <a href="https://github.com/Aditya2375/podwell">github.com/Aditya2375/podwell</a>
+      </p>
+    </footer>
+  </body>
+</html>
